@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>出品タスク管理</title>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&family=Shippori+Mincho:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #faf6f1;
+    --paper: #ffffff;
+    --ink: #1a1410;
+    --ink-light: #6b5e52;
+    --accent: #c0392b;
+    --accent-soft: #f5e6e4;
+    --gold: #b8860b;
+    --border: #e8ddd4;
+    --done-bg: #f0ede8;
+    --done-text: #a89e94;
+    --thread-pink: #e8a0a0;
+    --thread-green: #8fbc8f;
+    --thread-blue: #7bafd4;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Zen Kaku Gothic New', sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    padding-bottom: 40px;
+  }
+
+  /* ヘッダー */
+  .header {
+    background: var(--ink);
+    color: #faf6f1;
+    padding: 20px 20px 16px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 12px;
+  }
+
+  .header h1 {
+    font-size: 11px;
+    letter-spacing: 0.25em;
+    opacity: 0.6;
+    font-weight: 400;
+    margin-bottom: 4px;
+  }
+
+  .header h2 {
+    font-family: 'Shippori Mincho', serif;
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+  }
+
+  .progress-ring {
+    width: 52px;
+    height: 52px;
+    flex-shrink: 0;
+  }
+
+  .progress-ring circle {
+    fill: none;
+    stroke-width: 3;
+    transition: stroke-dashoffset 0.4s ease;
+    transform-origin: 50% 50%;
+  }
+
+  .ring-bg { stroke: rgba(255,255,255,0.15); }
+  .ring-fg { stroke: #e8a0a0; transform: rotate(-90deg); }
+
+  .ring-text {
+    font-size: 11px;
+    fill: #faf6f1;
+    font-family: 'Zen Kaku Gothic New', sans-serif;
+    font-weight: 700;
+    dominant-baseline: middle;
+    text-anchor: middle;
+  }
+
+  .progress-bar-wrap {
+    background: rgba(255,255,255,0.12);
+    border-radius: 2px;
+    height: 3px;
+    overflow: hidden;
+  }
+
+  .progress-bar {
+    height: 100%;
+    background: var(--thread-pink);
+    border-radius: 2px;
+    transition: width 0.4s ease;
+  }
+
+  .progress-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    opacity: 0.55;
+    margin-top: 5px;
+    letter-spacing: 0.05em;
+  }
+
+  /* タブ */
+  .tabs {
+    display: flex;
+    gap: 0;
+    padding: 16px 20px 0;
+    border-bottom: 1.5px solid var(--border);
+    background: var(--bg);
+    position: sticky;
+    top: 110px;
+    z-index: 90;
+  }
+
+  .tab {
+    padding: 8px 16px 10px;
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    color: var(--ink-light);
+    border: none;
+    background: none;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1.5px;
+    transition: all 0.2s;
+    font-family: 'Zen Kaku Gothic New', sans-serif;
+  }
+
+  .tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+    font-weight: 700;
+  }
+
+  /* セクション */
+  .section {
+    padding: 20px 20px 0;
+  }
+
+  .section-label {
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    color: var(--ink-light);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* タスクカード */
+  .task-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 24px; }
+
+  .task-card {
+    background: var(--paper);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    -webkit-tap-highlight-color: transparent;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .task-card::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--thread-pink);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .task-card:active { transform: scale(0.98); }
+
+  .task-card.done {
+    background: var(--done-bg);
+    border-color: transparent;
+  }
+
+  .task-card.done::before { opacity: 0; }
+
+  .task-card.done .task-name {
+    text-decoration: line-through;
+    color: var(--done-text);
+  }
+
+  .task-card.done .task-meta { opacity: 0.4; }
+
+  .task-card.urgent::before { opacity: 1; background: var(--accent); }
+  .task-card.warn::before { opacity: 1; background: var(--gold); }
+  .task-card.ok::before { opacity: 1; background: var(--thread-green); }
+
+  .checkbox {
+    width: 22px;
+    height: 22px;
+    border: 2px solid var(--border);
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.25s;
+    margin-top: 1px;
+  }
+
+  .task-card.done .checkbox {
+    background: var(--done-text);
+    border-color: var(--done-text);
+  }
+
+  .check-icon {
+    opacity: 0;
+    color: white;
+    font-size: 12px;
+    transition: opacity 0.2s;
+  }
+
+  .task-card.done .check-icon { opacity: 1; }
+
+  .task-body { flex: 1; min-width: 0; }
+
+  .task-name {
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 4px;
+    line-height: 1.3;
+  }
+
+  .task-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .task-tag {
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 20px;
+    letter-spacing: 0.05em;
+  }
+
+  .tag-stores { background: #e8f4fd; color: #2980b9; }
+  .tag-insta { background: #fce4f0; color: #c0397a; }
+  .tag-photo { background: #e8f5e9; color: #388e3c; }
+  .tag-order { background: #fff3e0; color: #e65100; }
+
+  .task-deadline {
+    font-size: 11px;
+    color: var(--ink-light);
+  }
+
+  .deadline-urgent { color: var(--accent); font-weight: 700; }
+  .deadline-warn { color: var(--gold); font-weight: 700; }
+
+  /* 出品追加ボタン */
+  .add-listing-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    background: none;
+    border: 1.5px dashed var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    color: var(--ink-light);
+    font-size: 13px;
+    cursor: pointer;
+    font-family: 'Zen Kaku Gothic New', sans-serif;
+    margin-bottom: 24px;
+    transition: all 0.2s;
+    -webkit-tap-highlight-color: transparent;
+    letter-spacing: 0.05em;
+  }
+
+  .add-listing-btn:active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+  /* モーダル */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(26,20,16,0.5);
+    z-index: 200;
+    display: flex;
+    align-items: flex-end;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+
+  .modal-overlay.open {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .modal {
+    background: var(--paper);
+    border-radius: 20px 20px 0 0;
+    padding: 24px 20px 40px;
+    width: 100%;
+    transform: translateY(100%);
+    transition: transform 0.3s ease;
+  }
+
+  .modal-overlay.open .modal { transform: translateY(0); }
+
+  .modal-handle {
+    width: 36px;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    margin: 0 auto 20px;
+  }
+
+  .modal h3 {
+    font-family: 'Shippori Mincho', serif;
+    font-size: 18px;
+    margin-bottom: 4px;
+  }
+
+  .modal-sub {
+    font-size: 12px;
+    color: var(--ink-light);
+    margin-bottom: 20px;
+    letter-spacing: 0.05em;
+  }
+
+  .form-group { margin-bottom: 16px; }
+
+  .form-label {
+    display: block;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: var(--ink-light);
+    margin-bottom: 6px;
+  }
+
+  .form-input {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    font-size: 15px;
+    font-family: 'Zen Kaku Gothic New', sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    -webkit-appearance: none;
+  }
+
+  .form-input:focus {
+    outline: none;
+    border-color: var(--thread-pink);
+    background: white;
+  }
+
+  .task-checkboxes {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .task-check-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .task-check-item.selected {
+    border-color: var(--thread-pink);
+    background: var(--accent-soft);
+  }
+
+  .task-check-item input { display: none; }
+
+  .item-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--border);
+    flex-shrink: 0;
+    transition: background 0.15s;
+  }
+
+  .task-check-item.selected .item-dot { background: var(--accent); }
+
+  .task-check-label { font-size: 14px; }
+
+  .submit-btn {
+    width: 100%;
+    padding: 16px;
+    background: var(--ink);
+    color: #faf6f1;
+    border: none;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 700;
+    font-family: 'Zen Kaku Gothic New', sans-serif;
+    cursor: pointer;
+    letter-spacing: 0.1em;
+    margin-top: 20px;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* 完了画面 */
+  .all-done {
+    text-align: center;
+    padding: 48px 20px;
+  }
+
+  .all-done .emblem {
+    width: 80px;
+    height: 80px;
+    background: var(--ink);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 20px;
+    font-size: 36px;
+  }
+
+  .all-done h3 {
+    font-family: 'Shippori Mincho', serif;
+    font-size: 22px;
+    margin-bottom: 8px;
+  }
+
+  .all-done p { font-size: 13px; color: var(--ink-light); line-height: 1.7; }
+
+  /* リセットバー */
+  .reset-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--accent-soft);
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin: 16px 20px 0;
+  }
+
+  .reset-bar span { font-size: 12px; color: var(--accent); letter-spacing: 0.05em; }
+
+  .reset-btn {
+    font-size: 12px;
+    color: var(--accent);
+    font-weight: 700;
+    background: none;
+    border: 1.5px solid var(--accent);
+    border-radius: 6px;
+    padding: 4px 12px;
+    cursor: pointer;
+    font-family: 'Zen Kaku Gothic New', sans-serif;
+  }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-top">
+    <div>
+      <h1>STORES 出品管理</h1>
+      <h2>タスクボード</h2>
+    </div>
+    <svg class="progress-ring" viewBox="0 0 52 52">
+      <circle class="ring-bg" cx="26" cy="26" r="22"/>
+      <circle class="ring-fg" id="ringFg" cx="26" cy="26" r="22" stroke-dasharray="138" stroke-dashoffset="138"/>
+      <text class="ring-text" x="26" y="26" id="ringText">0%</text>
+    </svg>
+  </div>
+  <div class="progress-bar-wrap">
+    <div class="progress-bar" id="progressBar" style="width:0%"></div>
+  </div>
+  <div class="progress-label">
+    <span id="progressLabel">0 / 0 完了</span>
+    <span id="progressDate"></span>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('active')">進行中</button>
+  <button class="tab" onclick="switchTab('done')">完了済み</button>
+  <button class="tab" onclick="switchTab('all')">すべて</button>
+</div>
+
+<div id="resetBar" class="reset-bar hidden">
+  <span>🎉 今回の出品がすべて完了しました！</span>
+  <button class="reset-btn" onclick="resetAll()">リセット</button>
+</div>
+
+<div id="mainContent" style="padding-top:8px"></div>
+
+<div style="padding:0 20px">
+  <button class="add-listing-btn" onclick="openModal()">
+    ＋ 新しい出品を追加する
+  </button>
+</div>
+
+<!-- モーダル -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModalOutside(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <h3>新しい出品を追加</h3>
+    <p class="modal-sub">商品名と期限・タスクを設定してください</p>
+
+    <div class="form-group">
+      <label class="form-label">商品名</label>
+      <input class="form-input" id="productName" type="text" placeholder="例：刺繍ブローチ ローズ">
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">出品期限（いつまでに）</label>
+      <input class="form-input" id="deadline" type="date">
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">必要なタスク（複数選択OK）</label>
+      <div class="task-checkboxes" id="taskCheckboxes"></div>
+    </div>
+
+    <button class="submit-btn" onclick="addListing()">追加する</button>
+  </div>
+</div>
+
+<script>
+const TASK_DEFS = [
+  { id: 'zaiko',  label: '在庫数の入力',         tag: 'stores', tagLabel: 'STORES' },
+  { id: 'photo',  label: '写真の確認・アップ',    tag: 'photo',  tagLabel: '写真' },
+  { id: 'color',  label: '色名の入力',            tag: 'stores', tagLabel: 'STORES' },
+  { id: 'tameshi',label: '試し刺しのアップ',      tag: 'photo',  tagLabel: '写真' },
+  { id: 'insta',  label: 'インスタでの販売告知',  tag: 'insta',  tagLabel: 'Instagram' },
+  { id: 'order',  label: 'オーダー品の専用出品',  tag: 'order',  tagLabel: 'オーダー' },
+  { id: 'price',  label: '価格の設定・確認',      tag: 'stores', tagLabel: 'STORES' },
+];
+
+const TAG_CLASS = { stores: 'tag-stores', insta: 'tag-insta', photo: 'tag-photo', order: 'tag-order' };
+
+let listings = JSON.parse(localStorage.getItem('listings') || '[]');
+let currentTab = 'active';
+
+// 初期データ
+if (listings.length === 0) {
+  const today = new Date();
+  const d = (offset) => {
+    const d = new Date(today); d.setDate(d.getDate() + offset);
+    return d.toISOString().split('T')[0];
+  };
+  listings = [
+    {
+      id: 1, name: '刺繍ブローチ 春の花', deadline: d(2),
+      tasks: { zaiko: false, photo: false, color: false, tameshi: false, insta: false, price: false }
+    },
+    {
+      id: 2, name: 'オーダー品 山田さま', deadline: d(5),
+      tasks: { order: false, insta: false }
+    },
+    {
+      id: 3, name: '刺繍フレーム ハーブ', deadline: d(10),
+      tasks: { zaiko: true, photo: true, color: false, tameshi: false, insta: false, price: true }
+    }
+  ];
+  save();
+}
+
+function save() {
+  localStorage.setItem('listings', JSON.stringify(listings));
+}
+
+function daysUntil(dateStr) {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const d = new Date(dateStr); d.setHours(0,0,0,0);
+  return Math.round((d - today) / 86400000);
+}
+
+function deadlineClass(days) {
+  if (days < 0) return 'urgent';
+  if (days <= 2) return 'urgent';
+  if (days <= 5) return 'warn';
+  return 'ok';
+}
+
+function deadlineText(days, dateStr) {
+  const d = new Date(dateStr);
+  const m = d.getMonth()+1, day = d.getDate();
+  if (days < 0) return `⚠ 期限切れ（${m}/${day}）`;
+  if (days === 0) return `🔴 今日まで！`;
+  if (days === 1) return `🔴 明日まで`;
+  if (days <= 5) return `🟡 あと${days}日（${m}/${day}）`;
+  return `${m}/${day}まで`;
+}
+
+function isListingDone(listing) {
+  return Object.values(listing.tasks).every(v => v);
+}
+
+function toggleTask(listingId, taskId) {
+  const l = listings.find(x => x.id === listingId);
+  if (l) { l.tasks[taskId] = !l.tasks[taskId]; save(); render(); }
+}
+
+function render() {
+  const total = listings.reduce((s, l) => s + Object.keys(l.tasks).length, 0);
+  const done  = listings.reduce((s, l) => s + Object.values(l.tasks).filter(Boolean).length, 0);
+  const pct = total ? Math.round(done / total * 100) : 0;
+
+  // ring
+  const circ = 2 * Math.PI * 22;
+  document.getElementById('ringFg').style.strokeDashoffset = circ * (1 - pct/100);
+  document.getElementById('ringText').textContent = pct + '%';
+  document.getElementById('progressBar').style.width = pct + '%';
+  document.getElementById('progressLabel').textContent = `${done} / ${total} 完了`;
+  const now = new Date();
+  document.getElementById('progressDate').textContent = `${now.getMonth()+1}月${now.getDate()}日`;
+
+  // reset bar
+  const allDone = listings.length > 0 && listings.every(isListingDone);
+  document.getElementById('resetBar').classList.toggle('hidden', !allDone);
+
+  // main
+  const content = document.getElementById('mainContent');
+  content.innerHTML = '';
+
+  let filtered = listings;
+  if (currentTab === 'active') filtered = listings.filter(l => !isListingDone(l));
+  if (currentTab === 'done')   filtered = listings.filter(l => isListingDone(l));
+
+  if (filtered.length === 0) {
+    if (currentTab === 'active') {
+      content.innerHTML = `
+        <div class="all-done">
+          <div class="emblem">🪡</div>
+          <h3>すべて完了！</h3>
+          <p>今回の出品作業は<br>すべて終わっています。<br>お疲れさまでした✨</p>
+        </div>`;
+    } else {
+      content.innerHTML = `<div style="text-align:center;padding:48px 20px;color:var(--ink-light);font-size:13px">まだありません</div>`;
+    }
+    return;
+  }
+
+  // urgent group
+  const urgent = filtered.filter(l => !isListingDone(l) && daysUntil(l.deadline) <= 2);
+  const others  = filtered.filter(l => isListingDone(l) || daysUntil(l.deadline) > 2);
+
+  if (urgent.length && currentTab !== 'done') {
+    const sec = document.createElement('div');
+    sec.className = 'section';
+    sec.innerHTML = `<div class="section-label">急ぎ・期限間近</div><div class="task-list">${urgent.map(renderCard).join('')}</div>`;
+    content.appendChild(sec);
+  }
+
+  if (others.length) {
+    const sec = document.createElement('div');
+    sec.className = 'section';
+    const label = currentTab === 'done' ? '完了済み' : (urgent.length ? '予定' : 'すべての出品');
+    sec.innerHTML = `<div class="section-label">${label}</div><div class="task-list">${others.map(renderCard).join('')}</div>`;
+    content.appendChild(sec);
+  }
+}
+
+function renderCard(listing) {
+  const done = isListingDone(listing);
+  const days = daysUntil(listing.deadline);
+  const dc = done ? '' : deadlineClass(days);
+  const taskEntries = Object.entries(listing.tasks);
+  const taskDone = taskEntries.filter(([,v])=>v).length;
+
+  const taskItems = taskEntries.map(([tid, checked]) => {
+    const def = TASK_DEFS.find(d => d.id === tid);
+    if (!def) return '';
+    return `
+      <div class="task-card ${checked ? 'done' : ''}" onclick="toggleTask(${listing.id}, '${tid}')" style="padding:10px 14px;margin-bottom:6px;border-radius:8px;border-width:1px">
+        <div class="checkbox" style="width:18px;height:18px">
+          <span class="check-icon" style="font-size:10px">✓</span>
+        </div>
+        <div class="task-body">
+          <div class="task-name" style="font-size:13px">${def.label}</div>
+        </div>
+        <span class="task-tag ${TAG_CLASS[def.tag] || ''}" style="font-size:10px">${def.tagLabel}</span>
+      </div>`;
+  }).join('');
+
+  const deadlineTxt = done ? '完了' : deadlineText(days, listing.deadline);
+  const dlClass = done ? '' : (days <= 2 ? 'deadline-urgent' : days <= 5 ? 'deadline-warn' : '');
+
+  return `
+    <div class="task-card ${dc}" style="flex-direction:column;align-items:stretch;cursor:default">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px">
+        <div>
+          <div class="task-name" style="font-size:16px">${listing.name}</div>
+          <div class="task-deadline ${dlClass}">${deadlineTxt}</div>
+        </div>
+        <div style="text-align:right;flex-shrink:0;margin-left:12px">
+          <div style="font-size:20px;font-weight:900;line-height:1">${taskDone}<span style="font-size:12px;font-weight:400;opacity:0.5">/${taskEntries.length}</span></div>
+          <div style="font-size:10px;opacity:0.5;letter-spacing:0.05em">タスク</div>
+        </div>
+      </div>
+      <div>${taskItems}</div>
+    </div>`;
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    t.classList.toggle('active', ['active','done','all'][i] === tab);
+  });
+  render();
+}
+
+// モーダル
+function openModal() {
+  const box = document.getElementById('taskCheckboxes');
+  box.innerHTML = TASK_DEFS.map(d => `
+    <label class="task-check-item" onclick="this.classList.toggle('selected')">
+      <input type="checkbox" value="${d.id}">
+      <div class="item-dot"></div>
+      <span class="task-check-label">${d.label}</span>
+    </label>`).join('');
+
+  const today = new Date();
+  today.setDate(today.getDate() + 7);
+  document.getElementById('deadline').value = today.toISOString().split('T')[0];
+  document.getElementById('productName').value = '';
+  document.getElementById('modalOverlay').classList.add('open');
+}
+
+function closeModalOutside(e) {
+  if (e.target === document.getElementById('modalOverlay')) {
+    document.getElementById('modalOverlay').classList.remove('open');
+  }
+}
+
+function addListing() {
+  const name = document.getElementById('productName').value.trim();
+  const deadline = document.getElementById('deadline').value;
+  if (!name || !deadline) { alert('商品名と期限を入力してください'); return; }
+
+  const checked = [...document.querySelectorAll('#taskCheckboxes .task-check-item.selected input')];
+  if (checked.length === 0) { alert('タスクを1つ以上選んでください'); return; }
+
+  const tasks = {};
+  checked.forEach(i => { tasks[i.value] = false; });
+
+  listings.push({ id: Date.now(), name, deadline, tasks });
+  save();
+  document.getElementById('modalOverlay').classList.remove('open');
+  currentTab = 'active';
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', i===0));
+  render();
+}
+
+function resetAll() {
+  if (confirm('すべてのタスクをリセットしますか？')) {
+    listings = [];
+    save();
+    render();
+  }
+}
+
+render();
+</script>
+</body>
+</html>
